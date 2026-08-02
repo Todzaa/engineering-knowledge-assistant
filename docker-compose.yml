@@ -1,0 +1,28 @@
+# /docker-compose.yml
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mapujemy lokalny kod do kontenera - każda zmiana w kodzie = odświeżenie API (Hot Reload)
+      - ./backend:/app
+      - /app/.venv
+    environment:
+      - PYTHONUNBUFFERED=1
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      # Mapujemy kod frontendu (Hot Reload)
+      - ./frontend:/app
+      # Zabezpieczamy node_modules kontenera przed nadpisaniem przez środowisko Windows
+      - /app/node_modules
+    depends_on:
+      - api
