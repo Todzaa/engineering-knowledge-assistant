@@ -18,4 +18,4 @@ COPY . .
 EXPOSE 8000
 
 # Uruchamiamy serwer FastAPI za pomocą uvicorn przez uv
-CMD ["uv", "run", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["uv", "run", "uvicorn", "src.backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
