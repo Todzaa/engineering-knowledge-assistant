@@ -2,7 +2,7 @@ from pathlib import Path  # Dodane do ścieżek
 from typing import Annotated
 
 import fitz  # PyMuPDF do parsowania PDF-ów
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Engineering Knowledge Assistant API")
