@@ -1,8 +1,20 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
-import fitz  # PyMuPDF do parsowania PDF-ów
 from pathlib import Path  # Dodane do ścieżek
+from typing import Annotated
+
+import fitz  # PyMuPDF do parsowania PDF-ów
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="Engineering Knowledge Assistant API")
+
+# Komunikacjafrontendem (port 5173)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 UPLOAD_DIR = Path("data/uploads")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -14,7 +26,7 @@ async def health_check():
 
 
 @app.post("/upload")
-async def upload_pdf(file: UploadFile = File(...)):
+async def upload_pdf(file: Annotated[UploadFile, File(...)]):
     # Czy PDF
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=400, detail="Plik musi być w formacie PDF")
@@ -28,7 +40,7 @@ async def upload_pdf(file: UploadFile = File(...)):
         file_path = UPLOAD_DIR / safe_filename
 
         # Zapis bajtów do fizycznego pliku
-        with open(file_path, "wb") as f:
+        with open(file_path, "wb") as f:  # noqa: ASYNC230
             f.write(file_content)
 
         # Otwarcie pliku w PyMuPDF
@@ -50,7 +62,7 @@ async def upload_pdf(file: UploadFile = File(...)):
             else extracted_text,
         }
 
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise HTTPException(
-            status_code=500, detail=f"Błąd podczas przetwarzania pliku: {str(e)}"
+            status_code=500, detail=f"Błąd podczas przetwarzania pliku: {e!s}"
         )
