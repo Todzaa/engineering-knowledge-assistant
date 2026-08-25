@@ -54,3 +54,11 @@ button:disabled {
   font-weight: bold;
   margin-top: 1rem;
 }
+
+h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px; /* Odstęp między tekstem a emoji */
+  line-height: 1.2;
+}
