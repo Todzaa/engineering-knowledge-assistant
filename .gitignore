@@ -227,3 +227,5 @@ build/
 .vite/
 coverage/
 .eslintcache
+# Przesłane pliki lokalne
+data/

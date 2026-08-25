@@ -1,8 +1,56 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File, HTTPException
+import fitz  # PyMuPDF do parsowania PDF-ów
+from pathlib import Path  # Dodane do ścieżek
 
 app = FastAPI(title="Engineering Knowledge Assistant API")
+
+UPLOAD_DIR = Path("data/uploads")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @app.get("/health")
 async def health_check():
     return {"status": "ok", "message": "Backend działa!"}
+
+
+@app.post("/upload")
+async def upload_pdf(file: UploadFile = File(...)):
+    # Czy PDF
+    if file.content_type != "application/pdf":
+        raise HTTPException(status_code=400, detail="Plik musi być w formacie PDF")
+
+    try:
+        # Wczytanie pliku do pamięci
+        file_content = await file.read()
+
+        # Zabezpieczenie przed atakiem Path Traversal
+        safe_filename = Path(file.filename).name
+        file_path = UPLOAD_DIR / safe_filename
+
+        # Zapis bajtów do fizycznego pliku
+        with open(file_path, "wb") as f:
+            f.write(file_content)
+
+        # Otwarcie pliku w PyMuPDF
+        with fitz.open(stream=file_content, filetype="pdf") as pdf_document:
+            extracted_text = ""
+            for page_num in range(pdf_document.page_count):
+                page = pdf_document.load_page(page_num)
+                extracted_text += page.get_text()
+
+            total_pages = pdf_document.page_count
+
+        # Zwrócony wynik
+        return {
+            "filename": file.filename,
+            "pages": total_pages,
+            "total_characters": len(extracted_text),
+            "text_preview": extracted_text[:500] + "..."
+            if len(extracted_text) > 500
+            else extracted_text,
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Błąd podczas przetwarzania pliku: {str(e)}"
+        )
