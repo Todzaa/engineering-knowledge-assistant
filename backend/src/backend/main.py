@@ -1,9 +1,9 @@
 from pathlib import Path  # Dodane do ścieżek
 from typing import Annotated
 
-import fitz  # PyMuPDF do parsowania PDF-ów
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+import pymupdf as fitz
 
 app = FastAPI(title="Engineering Knowledge Assistant API")
 
@@ -30,6 +30,14 @@ async def upload_pdf(file: Annotated[UploadFile, File(...)]):
     # Czy PDF
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=400, detail="Plik musi być w formacie PDF")
+
+    # Walidacja rozmiaru (limit 20 MB)
+    MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB w bajtach
+    if file.size and file.size > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail="Plik jest za duży. Maksymalny dopuszczalny rozmiar to 20 MB.",
+        )
 
     try:
         # Wczytanie pliku do pamięci

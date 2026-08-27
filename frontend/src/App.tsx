@@ -38,10 +38,18 @@ function App() {
         body: formData,
       });
 
+      // Dokładny komunikat z backendu
       if (!response.ok) {
-        throw new Error('Błąd podczas wgrywania pliku na serwer');
+        let errorMessage = 'Nieznany błąd serwera';
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.detail || errorMessage;
+        } catch (e) {
+          // Jeśli odpowiedź nie jest w JSON (np. błąd 500 z serwera)
+          errorMessage = `Błąd HTTP: ${response.status}`;
+        }
+        throw new Error(errorMessage);
       }
-
       // Zapis odpowiedzi do stanu
       const data = await response.json();
       setResult(data);
