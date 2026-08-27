@@ -1,5 +1,6 @@
-import fitz  # PyMuPDF
+import pymupdf as fitz  # PyMuPDF
 from fastapi.testclient import TestClient
+
 from backend.main import app
 
 # Testowego klienta, który udaje przeglądarkę

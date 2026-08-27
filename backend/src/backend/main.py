@@ -1,9 +1,9 @@
 from pathlib import Path  # Dodane do ścieżek
 from typing import Annotated
 
+import pymupdf as fitz
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-import pymupdf as fitz
 
 app = FastAPI(title="Engineering Knowledge Assistant API")
 
