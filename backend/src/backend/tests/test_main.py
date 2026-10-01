@@ -1,9 +1,22 @@
 import pymupdf as fitz  # PyMuPDF
+from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.database import get_db
 
-# Testowego klienta, który udaje przeglądarkę
+
+async def override_get_db():
+    # Hybrydowa atrapa: podstawa jest synchroniczna (dla db.add),
+    # ale wybrane metody są asynchroniczne (dla await db.commit / db.refresh)
+    mock_session = MagicMock()
+    mock_session.commit = AsyncMock()
+    mock_session.refresh = AsyncMock()
+    yield mock_session
+
+
+app.dependency_overrides[get_db] = override_get_db
+
 client = TestClient(app)
 
 

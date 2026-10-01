@@ -1,13 +1,28 @@
+from contextlib import asynccontextmanager
 from pathlib import Path  # Dodane do ścieżek
 from typing import Annotated
 
 import pymupdf as fitz
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-app = FastAPI(title="Engineering Knowledge Assistant API")
+from backend.database import Base, engine, get_db
+from backend.models import Document
 
-# Komunikacjafrontendem (port 5173)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Tworzymy tabele w bazie danych przy starcie serwera
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield
+
+
+app = FastAPI(title="Engineering Knowledge Assistant API", lifespan=lifespan)
+
+# Komunikacja z frontendem (port 5173)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -26,7 +41,10 @@ async def health_check():
 
 
 @app.post("/upload")
-async def upload_pdf(file: Annotated[UploadFile, File(...)]):
+async def upload_pdf(
+    file: Annotated[UploadFile, File(...)],
+    db: AsyncSession = Depends(get_db),  # <-- WSTRZYKNIĘCIE BAZY DANYCH
+):
     # Czy PDF
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=400, detail="Plik musi być w formacie PDF")
@@ -60,10 +78,18 @@ async def upload_pdf(file: Annotated[UploadFile, File(...)]):
 
             total_pages = pdf_document.page_count
 
+        # <-- ZAPIS DO BAZY DANYCH POSTGRESQL -->
+        new_document = Document(filename=safe_filename, page_count=total_pages)
+        db.add(new_document)
+        await db.commit()
+        await db.refresh(new_document)  # Odświeżamy, żeby uzyskać nadane w bazie ID
+
         # Zwrócony wynik
         return {
-            "filename": file.filename,
-            "pages": total_pages,
+            "id": new_document.id,
+            "filename": new_document.filename,
+            "pages": new_document.page_count,
+            "upload_date": new_document.upload_date,
             "total_characters": len(extracted_text),
             "text_preview": extracted_text[:500] + "..."
             if len(extracted_text) > 500
@@ -74,3 +100,11 @@ async def upload_pdf(file: Annotated[UploadFile, File(...)]):
         raise HTTPException(
             status_code=500, detail=f"Błąd podczas przetwarzania pliku: {e!s}"
         )
+
+
+@app.get("/documents")
+async def get_documents(db: AsyncSession = Depends(get_db)):
+    """Pobiera listę wszystkich wgranych dokumentów z bazy danych."""
+    query = select(Document).order_by(Document.upload_date.desc())
+    result = await db.execute(query)
+    return result.scalars().all()
