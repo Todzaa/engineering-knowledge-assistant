@@ -43,7 +43,7 @@ async def health_check():
 @app.post("/upload")
 async def upload_pdf(
     file: Annotated[UploadFile, File(...)],
-    db: AsyncSession = Depends(get_db),  # <-- WSTRZYKNIĘCIE BAZY DANYCH
+    db: AsyncSession = Depends(get_db),  # noqa: B008
 ):
     # Czy PDF
     if file.content_type != "application/pdf":
@@ -103,7 +103,7 @@ async def upload_pdf(
 
 
 @app.get("/documents")
-async def get_documents(db: AsyncSession = Depends(get_db)):
+async def get_documents(db: AsyncSession = Depends(get_db)):  # noqa: B008
     """Pobiera listę wszystkich wgranych dokumentów z bazy danych."""
     query = select(Document).order_by(Document.upload_date.desc())
     result = await db.execute(query)

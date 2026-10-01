@@ -1,9 +1,9 @@
-import pymupdf as fitz  # PyMuPDF
 from unittest.mock import AsyncMock, MagicMock
-from fastapi.testclient import TestClient
 
-from backend.main import app
+import pymupdf as fitz  # PyMuPDF
 from backend.database import get_db
+from backend.main import app
+from fastapi.testclient import TestClient
 
 
 async def override_get_db():
