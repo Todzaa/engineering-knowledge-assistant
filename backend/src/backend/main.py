@@ -1,5 +1,6 @@
+import uuid
 from contextlib import asynccontextmanager
-from pathlib import Path  # Dodane do ścieżek
+from pathlib import Path
 from typing import Annotated
 
 import pymupdf as fitz
@@ -61,28 +62,45 @@ async def upload_pdf(
         # Wczytanie pliku do pamięci
         file_content = await file.read()
 
-        # Zabezpieczenie przed atakiem Path Traversal
-        safe_filename = Path(file.filename).name
+        # Zabezpieczenie przed nadpisywaniem plików i Path Traversal
+        original_filename = Path(file.filename).name
+        unique_id = uuid.uuid4().hex[:8]  # Krótki, unikalny identyfikator
+        safe_filename = f"{unique_id}_{original_filename}"
         file_path = UPLOAD_DIR / safe_filename
 
-        # Zapis bajtów do fizycznego pliku
+        # Zapis bajtów do fizycznego pliku na dysku (w kontenerze)
         with open(file_path, "wb") as f:  # noqa: ASYNC230
             f.write(file_content)
 
-        # Otwarcie pliku w PyMuPDF
+        # Ekstrakcja tekstu z zachowaniem struktury stron
+        extracted_pages = []
         with fitz.open(stream=file_content, filetype="pdf") as pdf_document:
-            extracted_text = ""
             for page_num in range(pdf_document.page_count):
                 page = pdf_document.load_page(page_num)
-                extracted_text += page.get_text()
+                extracted_pages.append(
+                    {
+                        "page_number": page_num + 1,  # Zaczynamy od strony 1, a nie 0
+                        "text": page.get_text(),
+                    }
+                )
 
             total_pages = pdf_document.page_count
 
+        # Obliczanie metadanych na potrzeby odpowiedzi dla frontendu
+        total_characters = sum(len(p["text"]) for p in extracted_pages)
+        first_page_text = extracted_pages[0]["text"] if extracted_pages else ""
+        text_preview = (
+            first_page_text[:500] + "..."
+            if len(first_page_text) > 500
+            else first_page_text
+        )
+
         # <-- ZAPIS DO BAZY DANYCH POSTGRESQL -->
-        new_document = Document(filename=safe_filename, page_count=total_pages)
+        # Zapisujemy oryginalną nazwę, żeby interfejs użytkownika w React wyglądał czysto
+        new_document = Document(filename=original_filename, page_count=total_pages)
         db.add(new_document)
         await db.commit()
-        await db.refresh(new_document)  # Odświeżamy, żeby uzyskać nadane w bazie ID
+        await db.refresh(new_document)
 
         # Zwrócony wynik
         return {
@@ -90,10 +108,8 @@ async def upload_pdf(
             "filename": new_document.filename,
             "pages": new_document.page_count,
             "upload_date": new_document.upload_date,
-            "total_characters": len(extracted_text),
-            "text_preview": extracted_text[:500] + "..."
-            if len(extracted_text) > 500
-            else extracted_text,
+            "total_characters": total_characters,
+            "text_preview": text_preview,
         }
 
     except Exception as e:  # noqa: BLE001
