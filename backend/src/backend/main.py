@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
-import pymupdf as fitz
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
@@ -11,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.database import Base, engine, get_db
 from backend.models import Document
+from backend.services.text_processing import chunk_text, extract_pages_from_pdf
 
 
 @asynccontextmanager
@@ -72,19 +72,9 @@ async def upload_pdf(
         with open(file_path, "wb") as f:  # noqa: ASYNC230
             f.write(file_content)
 
-        # Ekstrakcja tekstu z zachowaniem struktury stron
-        extracted_pages = []
-        with fitz.open(stream=file_content, filetype="pdf") as pdf_document:
-            for page_num in range(pdf_document.page_count):
-                page = pdf_document.load_page(page_num)
-                extracted_pages.append(
-                    {
-                        "page_number": page_num + 1,  # Zaczynamy od strony 1, a nie 0
-                        "text": page.get_text(),
-                    }
-                )
-
-            total_pages = pdf_document.page_count
+        # Ekstrakcja tekstu przez serwis text_processing
+        extracted_pages = extract_pages_from_pdf(file_content)
+        total_pages = len(extracted_pages)
 
         # Obliczanie metadanych na potrzeby odpowiedzi dla frontendu
         total_characters = sum(len(p["text"]) for p in extracted_pages)
@@ -101,6 +91,14 @@ async def upload_pdf(
         db.add(new_document)
         await db.commit()
         await db.refresh(new_document)
+
+        chunks = chunk_text(
+            pages=extracted_pages,
+            document_id=new_document.id,
+            chunk_size=500,
+            overlap=50,
+        )
+        print(f"Wygenerowano {len(chunks)} fragmentów dla dokumentu {new_document.id}.")
 
         # Zwrócony wynik
         return {

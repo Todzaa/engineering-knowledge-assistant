@@ -229,3 +229,5 @@ coverage/
 .eslintcache
 # Przesłane pliki lokalne
 data/
+#Plan
+PLAN.md
