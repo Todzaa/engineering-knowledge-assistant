@@ -8,11 +8,17 @@ services:
     volumes:
       - ./backend:/app
       - /app/.venv
+      - ./data/fastembed-cache:/var/cache/fastembed
     environment:
       - PYTHONUNBUFFERED=1
       - DATABASE_URL=postgresql+asyncpg://admin:admin123@db:5432/engineering_ai
+      - FASTEMBED_CACHE_PATH=/var/cache/fastembed
+      - QDRANT_URL=http://qdrant:6333
     depends_on:
-      - db
+      db:
+        condition: service_started
+      qdrant:
+        condition: service_healthy
 
   web:
     build:
@@ -45,6 +51,12 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/127.0.0.1/6333"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
 volumes:
   postgres_data:
   qdrant_data:

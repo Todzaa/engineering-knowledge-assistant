@@ -37,6 +37,15 @@ def test_empty_page_is_ignored():
     assert chunks[0]["page_number"] == 2
 
 
+def test_short_page_produces_single_chunk_when_overlap_exceeds_text_length():
+    pages = [{"page_number": 1, "text": "Short page"}]
+
+    chunks = chunk_text(pages, document_id=1, chunk_size=500, overlap=50)
+
+    assert len(chunks) == 1
+    assert chunks[0]["chunk_text"] == "Short page"
+
+
 def test_chunk_index_is_global_across_pages():
     pages = [
         {"page_number": 1, "text": "Strona pierwsza"},

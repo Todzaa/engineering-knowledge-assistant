@@ -64,6 +64,9 @@ def chunk_text(
                 )
                 chunk_index += 1
 
+            if end == text_length:
+                break
+
             # Zachowujemy overlap, ale nie zaczynamy kolejnego chunka w środku słowa.
             next_start = max(start + 1, end - overlap)
             candidate_start = next_start
